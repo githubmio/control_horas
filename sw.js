@@ -1,6 +1,6 @@
 // Service worker: cachea la app para que funcione sin conexión.
 // Sube CACHE_VERSION cada vez que publiques cambios en los archivos.
-const CACHE_VERSION = 'horas-v1';
+const CACHE_VERSION = 'horas-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const ASSETS = [
   './js/ui/toast.js',
   './js/ui/entryForm.js',
   './js/ui/houseForm.js',
+  './js/ui/paySheet.js',
   './js/views/summary.js',
   './js/views/houses.js',
   './js/views/settings.js',

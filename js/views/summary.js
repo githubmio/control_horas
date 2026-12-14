@@ -2,8 +2,7 @@
 
 import { store, amountOf } from '../store.js';
 import { openEntryForm } from '../ui/entryForm.js';
-import { confirmSheet } from '../ui/sheet.js';
-import { toast } from '../ui/toast.js';
+import { openPaySheet } from '../ui/paySheet.js';
 import { esc, money, hoursFmt, num, monthLabel, dayLabel, round2, pad, shareOrDownload } from '../utils.js';
 
 const now = new Date();
@@ -109,7 +108,9 @@ export function renderSummary(el) {
             </div>
           </div>
           <div class="bar"><i style="width:${share}%;--c:${g.house?.color || '#94a3b8'}"></i></div>
-          ${g.pending > 0 ? `<button class="link-btn small" data-action="pay-house" data-house="${g.house?.id}">Marcar mes como cobrado</button>` : ''}
+          ${g.pending > 0 && g.house ? `<button class="btn-pay" data-action="pay-house" data-house="${g.house.id}">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Cobrar pendientes</button>` : ''}
         </div>`;
       }).join('')}
     </section>
@@ -162,16 +163,7 @@ export function renderSummary(el) {
     }
     else if (action === 'pay-house') {
       const g = byHouse.find((x) => x.house?.id === t2.dataset.house);
-      if (!g) return;
-      const ok = await confirmSheet({
-        title: 'Marcar como cobrado',
-        message: `Se marcarán como cobradas las jornadas pendientes de "${g.house.name}" en ${monthLabel(cursor.y, cursor.m).toLowerCase()} (${money(g.pending, currency)}).`,
-        confirmText: 'Marcar cobrado',
-      });
-      if (ok) {
-        store.setPaid(g.list.filter((e) => !e.paid).map((e) => e.id), true);
-        toast('Marcado como cobrado');
-      }
+      if (g) openPaySheet(g.house, g.list.filter((e) => !e.paid), monthLabel(cursor.y, cursor.m).toLowerCase());
     }
     else if (action === 'export') exportCSV(entries, byHouse, t, currency);
   };
