@@ -49,8 +49,43 @@ window.addEventListener('beforeinstallprompt', (e) => {
   if (currentRoute() === 'ajustes') render();
 });
 
+// ---------- Actualizaciones automáticas ----------
+// Los datos (localStorage) no se tocan al actualizar: solo cambia el código.
+const sheetOpen = () => document.getElementById('sheet-root').children.length > 0;
+
+function reloadWhenIdle() {
+  if (!sheetOpen()) { location.reload(); return; }
+  // Hay un formulario abierto: esperamos a que se cierre para no perder lo escrito.
+  const obs = new MutationObserver(() => {
+    if (!sheetOpen()) { obs.disconnect(); location.reload(); }
+  });
+  obs.observe(document.getElementById('sheet-root'), { childList: true });
+}
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(console.warn));
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+
+  // Si se publica un sw.js nuevo, toma el control y recargamos una vez.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return; // primera instalación: no hace falta
+    reloading = true;
+    reloadWhenIdle();
+  });
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      // Al volver a la app tras un rato en segundo plano, buscamos versión nueva.
+      let hiddenAt = 0;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { hiddenAt = Date.now(); return; }
+        reg.update().catch(() => {});
+        // En el móvil la app puede seguir "viva" horas: si estuvo en segundo plano
+        // más de 30 min, recargamos para coger los archivos nuevos del servidor.
+        if (hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000 && navigator.onLine) reloadWhenIdle();
+      });
+    }).catch(console.warn);
+  });
 }
 
 render();

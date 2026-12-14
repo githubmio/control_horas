@@ -15,7 +15,11 @@ PWA sin dependencias (HTML + CSS + JavaScript con módulos ES). Los datos se gua
 3. Desde ahí funciona sin conexión. Mantén pulsado el icono en Android para el atajo "Nueva jornada".
 
 ## Actualizar
-Tras cambiar archivos, sube `CACHE_VERSION` en `sw.js` para que los móviles descarguen la nueva versión.
+La app se actualiza sola: sube los archivos nuevos al hosting y listo.
+- Con conexión, cada vez que se abre pide al servidor la última versión (si la red tarda más de 3 s, usa la copia guardada).
+- Si estaba abierta en segundo plano más de 30 min, se recarga sola al volver (nunca con un formulario abierto).
+- Los datos guardados no se tocan al actualizar.
+- `CACHE_VERSION` en `sw.js` solo hace falta cambiarlo si añades o renombras archivos (y añádelos también a `ASSETS`).
 
 ## Copias de seguridad
 Ajustes → Exportar copia (.json). Para pasar los datos a otro móvil: Restaurar copia.
