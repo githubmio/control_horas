@@ -8,7 +8,7 @@
 // CACHE_VERSION solo sirve para limpiar cachés antiguas si algún día cambias
 // la estructura de archivos; no es necesario subirla en cada cambio.
 
-const CACHE_VERSION = 'horas-v3';
+const CACHE_VERSION = 'horas-v4';
 const NETWORK_TIMEOUT_MS = 3000;
 
 const ASSETS = [
