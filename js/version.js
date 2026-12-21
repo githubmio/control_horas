@@ -3,5 +3,5 @@
 // Los móviles que tengan la app abierta detectan el cambio y se actualizan solos.
 // (Formato de la fecha: AAAA-MM-DDTHH:MM, hora local.)
 
-export const APP_VERSION = '1.1.0';
-export const APP_BUILD = '2026-12-21T08:25';
+export const APP_VERSION = '1.2.0';
+export const APP_BUILD = '2026-12-21T09:11';
