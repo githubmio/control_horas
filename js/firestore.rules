@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Reglas para "Compartir con un código".
+// - Cualquiera que conozca un código puede LEER ese documento (no se pueden listar).
+// - Solo el dispositivo que lo creó (usuario anónimo de Firebase) puede modificarlo o borrarlo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function validData() {
+      let d = request.resource.data;
+      return d.data is string
+        && d.data.size() < 900000
+        && d.name is string
+        && d.name.size() <= 40;
+    }
+
+    match /compartidos/{code} {
+      allow get: if code.matches('^[A-Z2-9]{10}$');
+      allow list: if false;
+
+      allow create: if request.auth != null
+        && request.resource.data.owner == request.auth.uid
+        && validData();
+
+      allow update: if request.auth != null
+        && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == request.auth.uid
+        && validData();
+
+      allow delete: if request.auth != null
+        && resource.data.owner == request.auth.uid;
+    }
+
+    // Todo lo demás, cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
