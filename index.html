@@ -51,6 +51,52 @@
   <div id="sheet-root"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <!-- Si la app no arranca (falta un archivo en el hosting, error de código…), en vez de
+       quedarse en blanco muestra qué pasa y un botón para reparar. Los datos no se tocan. -->
+  <script>
+  (function () {
+    var errors = [];
+    window.addEventListener('error', function (e) {
+      if (e.message) errors.push(e.message + (e.filename ? ' (' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ')' : ''));
+    });
+    var FILES = ['js/app.js', 'js/store.js', 'js/utils.js', 'js/version.js', 'js/updater.js', 'js/cloud.js',
+      'js/firebase-config.js', 'js/ui/sheet.js', 'js/ui/toast.js', 'js/ui/entryForm.js', 'js/ui/houseForm.js',
+      'js/ui/paySheet.js', 'js/views/summary.js', 'js/views/houses.js', 'js/views/settings.js', 'css/styles.css', 'sw.js'];
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function check() {
+      if (window.__horasOK) return;
+      var view = document.getElementById('view');
+      var datos = 0;
+      try { var d = JSON.parse(localStorage.getItem('horas.data.v1') || 'null'); datos = d && d.entries ? d.entries.length : 0; } catch (e) {}
+      view.innerHTML = '<section class="card form-card" style="display:flex;flex-direction:column;gap:12px">'
+        + '<p class="title">La app no ha podido arrancar</p>'
+        + '<p class="sub">' + (datos ? 'Tus datos siguen guardados en este móvil (' + datos + ' jornadas). ' : '')
+        + 'Pulsa <b>Reparar</b>: borra solo los archivos guardados de la app (no tus datos) y la vuelve a cargar.</p>'
+        + '<button class="btn btn-primary block" id="boot-fix">Reparar y recargar</button>'
+        + '<p class="sub" id="boot-diag">Comprobando archivos…</p></section>';
+      document.getElementById('boot-fix').onclick = function () {
+        var jobs = [];
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+        if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+        Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+      };
+      Promise.all(FILES.map(function (f) {
+        return fetch(f + '?check=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+          var type = r.headers.get('content-type') || '';
+          if (!r.ok) return f + ': no está en el servidor (' + r.status + ')';
+          if (/\.js$/.test(f) && !/javascript|ecmascript/i.test(type)) return f + ': el servidor lo envía como "' + type + '" (debe ser JavaScript)';
+          return null;
+        }, function () { return f + ': no se pudo descargar (¿sin conexión?)'; });
+      })).then(function (res) {
+        var bad = res.filter(Boolean).concat(errors);
+        document.getElementById('boot-diag').innerHTML = bad.length
+          ? '<b>Problemas encontrados</b> (haz una captura y envíala):<br>' + bad.map(esc).join('<br>')
+          : 'Todos los archivos están en el servidor. Pulsa Reparar; si sigue en blanco, haz una captura de esta pantalla.';
+      });
+    }
+    setTimeout(check, 6000);
+  })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

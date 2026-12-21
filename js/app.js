@@ -193,3 +193,4 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 }
 
 render();
+window.__horasOK = true; // la app ha arrancado (ver index.html)

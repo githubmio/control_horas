@@ -4,4 +4,4 @@
 // (Formato de la fecha: AAAA-MM-DDTHH:MM, hora local.)
 
 export const APP_VERSION = '1.4.0';
-export const APP_BUILD = '2026-12-21T12:00';
+export const APP_BUILD = '2026-12-21T12:45';

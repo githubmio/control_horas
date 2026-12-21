@@ -10,7 +10,7 @@
 // CACHE_VERSION solo sirve para limpiar cachés antiguas si algún día cambias
 // la estructura de archivos; no es necesario subirla en cada cambio.
 
-const CACHE_VERSION = 'horas-v5';
+const CACHE_VERSION = 'horas-v6';
 const NETWORK_TIMEOUT_MS = 3000;
 
 const ASSETS = [
@@ -58,31 +58,31 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function fromNetwork(request) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout')), NETWORK_TIMEOUT_MS);
-    // 'no-cache' obliga a comprobar con el servidor si el archivo ha cambiado.
-    fetch(request, { cache: 'no-cache' }).then((res) => {
-      clearTimeout(timer);
-      if (!res.ok) return reject(new Error(String(res.status)));
-      const copy = res.clone();
-      caches.open(CACHE_VERSION).then((c) => c.put(request, copy));
-      resolve(res);
-    }, (err) => { clearTimeout(timer); reject(err); });
-  });
-}
-
+// Red primero. Si la red tarda más de NETWORK_TIMEOUT_MS y hay copia guardada, se usa la copia;
+// si no hay copia, se sigue esperando a la red (antes fallaba y la app se quedaba en blanco).
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== location.origin) return;
-  // La comprobación de versión va siempre directa al servidor, sin caché.
+  // La comprobación de versión y el diagnóstico van siempre directos al servidor.
   if (url.searchParams.has('check')) return;
-  event.respondWith(
-    fromNetwork(request).catch(() =>
-      caches.match(request, { ignoreSearch: true }).then((cached) =>
-        cached || (request.mode === 'navigate' ? caches.match('./index.html') : Response.error())
-      )
-    )
-  );
+  event.respondWith((async () => {
+    // 'no-cache' obliga a comprobar con el servidor si el archivo ha cambiado.
+    const net = fetch(request, { cache: 'no-cache' }).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE_VERSION).then((c) => c.put(request, copy)); }
+      return res;
+    });
+    net.catch(() => {});
+    const cached = () => caches.match(request, { ignoreSearch: true });
+    const fallback = async () => (await cached())
+      || (request.mode === 'navigate' ? await caches.match('./index.html') : null);
+    try {
+      const first = await Promise.race([net, new Promise((r) => setTimeout(() => r('timeout'), NETWORK_TIMEOUT_MS))]);
+      if (first === 'timeout') return (await fallback()) || await net;
+      if (first.ok) return first;
+      return (await fallback()) || first; // p. ej. 404: la copia si la hay; si no, el error real
+    } catch {
+      return (await fallback()) || Response.error();
+    }
+  })());
 });
