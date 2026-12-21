@@ -36,7 +36,17 @@ export function money(n, currency = 'EUR') {
 
 const numFmt = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
 export const num = (n) => numFmt.format(n);
-export const hoursFmt = (h) => `${numFmt.format(round2(h))} h`;
+/** Horas → "30'", "1h", "1h 15'" (redondeado al minuto). */
+export function hm(h) {
+  const total = Math.round((Number(h) || 0) * 60);
+  const hh = Math.floor(total / 60), mm = total % 60;
+  if (!hh) return `${mm}'`;
+  return mm ? `${hh}h ${mm}'` : `${hh}h`;
+}
+export const hoursFmt = hm;
+
+/** Redondea unas horas al minuto exacto (5 min = 0,0833… h, sin perder precisión). */
+export const roundMinute = (h) => Math.round(Number(h) * 60) / 60;
 
 /** 2.5 → "2 h 30 min" */
 export function hoursLong(h) {
@@ -47,10 +57,18 @@ export function hoursLong(h) {
   return `${hh} h ${mm} min`;
 }
 
-/** Acepta "2,5", "2.5" o "2:30". Devuelve número o NaN. */
+/** Acepta "1h 15'", "1h15", "45'", "45 min", "2:30", "2,5" o "2.5". Devuelve horas o NaN. */
 export function parseHours(str) {
-  const s = String(str ?? '').trim();
+  const s = String(str ?? '').trim().toLowerCase();
   if (!s) return NaN;
+  if (/[hm'’]/.test(s)) {
+    const m = /^(?:(\d+(?:[.,]\d+)?)\s*h)?\s*(?:(\d+)\s*(?:'|’|m|min|mins|minutos)?)?$/.exec(s);
+    if (!m || (m[1] == null && m[2] == null)) return NaN;
+    const hh = m[1] != null ? Number(m[1].replace(',', '.')) : 0;
+    const mm = m[2] != null ? Number(m[2]) : 0;
+    if (m[1] != null && m[2] != null && mm >= 60) return NaN;
+    return hh + mm / 60;
+  }
   if (s.includes(':')) {
     const [h, m = '0'] = s.split(':');
     const hh = Number(h || 0), mm = Number(m || 0);

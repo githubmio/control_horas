@@ -1,7 +1,7 @@
 // Capa de datos: todo vive en localStorage del dispositivo.
 // Un único objeto JSON versionado facilita copias de seguridad y migraciones.
 
-import { uid, round2 } from './utils.js';
+import { uid, round2, roundMinute } from './utils.js';
 
 const KEY = 'horas.data.v1';
 const SCHEMA_VERSION = 1;
@@ -138,7 +138,7 @@ export const store = {
   saveEntry({ id, houseId, date, hours, rate, note, paid }) {
     const clean = {
       houseId, date,
-      hours: round2(hours),
+      hours: roundMinute(hours),
       rate: round2(rate),
       note: String(note || '').trim(),
       paid: !!paid,

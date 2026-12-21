@@ -335,7 +335,7 @@ select {
   border: 1px solid var(--border); background: var(--surface); font-size: 14px; font-weight: 600;
 }
 .chip.selected { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-.chips.quick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.chips.quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
 .chip-num { justify-content: center; padding: 0 4px; }
 .house-chip.selected .dot { box-shadow: 0 0 0 2px var(--accent-text); }
 
@@ -446,3 +446,51 @@ select {
 .btn-sm { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; flex-shrink: 0; }
 .btn.loading { opacity: .6; pointer-events: none; }
 .setting-row .field { gap: 6px; }
+
+/* ---------- Selector Calendario / Lista ---------- */
+.section-head:has(.seg) { align-items: center; }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.seg button {
+  border: 0; background: none; padding: 5px 12px; border-radius: 8px;
+  font-size: 13px; font-weight: 650; color: var(--muted);
+}
+.seg button.on { background: var(--surface); color: var(--brand); box-shadow: 0 1px 3px rgba(40, 20, 100, .12); }
+
+/* ---------- Calendario del mes ---------- */
+.cal-filter { margin: 0 -16px; padding: 2px 16px; }
+.cal { padding: 12px 10px 12px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-week span { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--faint); padding-bottom: 4px; }
+.cal-cell {
+  position: relative; aspect-ratio: 1 / 1.18; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px;
+  padding: 5px 1px 3px; border-radius: 10px; border: 1px solid transparent;
+  background: var(--surface-2); color: var(--text); overflow: hidden;
+}
+.cal-cell.empty { background: none; }
+.cal-cell.has { background: color-mix(in srgb, var(--tint) var(--lvl, 20%), var(--surface)); }
+.cal-cell.today { border-color: var(--tint); }
+.cal-cell.selected { outline: 2px solid var(--tint); outline-offset: 1px; }
+.cal-num { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.1; }
+.cal-cell.has .cal-num { color: var(--text); }
+.cal-amt { font-size: 13px; font-weight: 750; letter-spacing: -.02em; line-height: 1.15; white-space: nowrap; }
+.cal-hrs { font-size: 10px; color: var(--muted); line-height: 1.1; white-space: nowrap; }
+.cal-state { display: inline-block; width: 6px; height: 6px; border-radius: 50%; }
+.cal-cell .cal-state { position: absolute; top: 5px; right: 5px; }
+.cal-state.paid { background: #12b76a; }
+.cal-state.partial { background: linear-gradient(90deg, #12b76a 50%, #f79009 50%); }
+.cal-state.pending { background: #f79009; }
+.cal-foot {
+  display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px;
+  margin: 12px 4px 0; padding-top: 12px; border-top: 1px solid var(--border);
+}
+.cal-foot span { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-foot strong { font-size: 15px; font-weight: 700; }
+.cal-legend { display: flex; align-items: center; gap: 6px; margin: 10px 4px 0; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; }
+.cal-legend .cal-state { margin-left: 6px; }
+.cal-legend .cal-state:first-child { margin-left: 0; }
+.cal-none { color: var(--muted); font-size: 14px; padding: 4px 6px; }
+.center-text { text-align: center; }
+.add-day { margin-top: 2px; }
+body.readonly .add-day { display: none; }
+@media (max-width: 360px) { .cal-amt { font-size: 11.5px; } .cal-hrs { display: none; } }

@@ -6,18 +6,22 @@ import { store, amountOf } from '../store.js';
 import { openSheet, confirmSheet } from './sheet.js';
 import { openHouseForm } from './houseForm.js';
 import { toast } from './toast.js';
-import { esc, todayISO, parseHours, parseNum, money, num, hoursLong, round2 } from '../utils.js';
+import { esc, todayISO, parseHours, parseNum, money, num, round2, hm } from '../utils.js';
 
-const QUICK_HOURS = [1, 2, 3, 4, 5, 6];
+// Opciones rápidas, en minutos: 30' … 3h, de 15 en 15.
+const QUICK_MIN = [30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180];
+const STEP_MIN = 5;
+const minutesOf = (h) => Math.round(h * 60);
 
-export function openEntryForm(entry = null) {
+/** @param {object|null} entry registro a editar  @param {{date?: string}} [opts] valores iniciales de uno nuevo */
+export function openEntryForm(entry = null, opts = {}) {
   if (store.viewing()) { toast('Estás viendo datos compartidos (solo lectura)'); return; }
   const s = store.get();
   const active = store.activeHouses();
 
   if (!entry && !active.length) {
     toast('Primero crea una casa');
-    openHouseForm(null, () => openEntryForm());
+    openHouseForm(null, () => openEntryForm(null, opts));
     return;
   }
 
@@ -34,7 +38,7 @@ export function openEntryForm(entry = null) {
 
   const data = {
     houseId: initialHouse,
-    date: entry?.date || todayISO(),
+    date: entry?.date || opts.date || todayISO(),
     hours: entry?.hours ?? null,
     rate: entry?.rate ?? store.house(initialHouse).rate,
     note: entry?.note || '',
@@ -47,8 +51,9 @@ export function openEntryForm(entry = null) {
       <span class="dot"></span>${esc(h.name)}
     </button>`).join('');
 
-  const quick = QUICK_HOURS.map((h) =>
-    `<button type="button" class="chip chip-num${data.hours === h ? ' selected' : ''}" data-quick="${h}">${h} h</button>`).join('');
+  const curMin = data.hours != null ? minutesOf(data.hours) : null;
+  const quick = QUICK_MIN.map((m) =>
+    `<button type="button" class="chip chip-num${curMin === m ? ' selected' : ''}" data-quick="${m}">${hm(m / 60)}</button>`).join('');
 
   openSheet({
     title: isEdit ? 'Editar jornada' : 'Nueva jornada',
@@ -62,12 +67,12 @@ export function openEntryForm(entry = null) {
         <div class="field">
           <label for="e-hours">Horas</label>
           <div class="stepper">
-            <button type="button" class="step-btn" data-step="-0.25" aria-label="Restar 15 minutos">−</button>
-            <input id="e-hours" name="hours" type="text" inputmode="decimal" autocomplete="off"
-              placeholder="0" value="${data.hours != null ? num(data.hours) : ''}">
-            <button type="button" class="step-btn" data-step="0.25" aria-label="Sumar 15 minutos">+</button>
+            <button type="button" class="step-btn" data-step="-${STEP_MIN}" aria-label="Restar ${STEP_MIN} minutos">−</button>
+            <input id="e-hours" name="hours" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+              placeholder="0'" value="${data.hours != null ? hm(data.hours) : ''}">
+            <button type="button" class="step-btn" data-step="${STEP_MIN}" aria-label="Sumar ${STEP_MIN} minutos">+</button>
           </div>
-          <p class="hint" data-hours-hint>Admite 2,5 o 2:30 · −/+ ajustan 15 min</p>
+          <p class="hint" data-hours-hint>Elige una opción o ajusta con − / + (de ${STEP_MIN} en ${STEP_MIN} min)</p>
           <div class="chips quick">${quick}</div>
         </div>
 
@@ -122,9 +127,10 @@ export function openEntryForm(entry = null) {
         const h = readHours(), r = readRate();
         const ok = Number.isFinite(h) && h > 0 && Number.isFinite(r);
         amountEl.textContent = money(ok ? round2(h * r) : 0, currency);
-        hintEl.textContent = ok ? `${hoursLong(h)} × ${money(r, currency)}` : defaultHint;
+        hintEl.textContent = ok ? `${hm(h)} × ${money(r, currency)}/h` : defaultHint;
+        const m = Number.isFinite(h) ? minutesOf(h) : null;
         body.querySelectorAll('[data-quick]').forEach((b) =>
-          b.classList.toggle('selected', Number(b.dataset.quick) === h));
+          b.classList.toggle('selected', Number(b.dataset.quick) === m));
         err.hidden = true;
       }
 
@@ -147,21 +153,26 @@ export function openEntryForm(entry = null) {
       };
 
       body.querySelectorAll('[data-quick]').forEach((b) => {
-        b.onclick = () => { form.hours.value = num(Number(b.dataset.quick)); refresh(); };
+        b.onclick = () => { form.hours.value = hm(Number(b.dataset.quick) / 60); refresh(); };
       });
 
       body.querySelectorAll('[data-step]').forEach((b) => {
         b.onclick = () => {
           const cur = readHours();
-          const base = Number.isFinite(cur) ? cur : 0;
-          // Ajusta al bloque de 15 min más cercano y suma/resta.
-          const next = Math.max(0, Math.round((base + Number(b.dataset.step)) * 4) / 4);
-          form.hours.value = next ? num(next) : '';
+          const step = Number(b.dataset.step);
+          const base = Number.isFinite(cur) ? minutesOf(cur) : 0;
+          // Ajusta al múltiplo de 5 min más cercano y suma/resta 5 min.
+          const next = Math.max(0, Math.min(24 * 60, Math.round(base / STEP_MIN) * STEP_MIN + step));
+          form.hours.value = next ? hm(next / 60) : '';
           refresh();
         };
       });
 
       form.hours.oninput = refresh;
+      form.hours.onblur = () => {
+        const h = readHours();
+        if (Number.isFinite(h) && h > 0) form.hours.value = hm(h);
+      };
       form.rate.oninput = refresh;
 
       form.onsubmit = (e) => {

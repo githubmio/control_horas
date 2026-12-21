@@ -4,7 +4,7 @@
 import { store, amountOf } from '../store.js';
 import { openSheet } from './sheet.js';
 import { toast } from './toast.js';
-import { esc, money, num, dayLabel, round2 } from '../utils.js';
+import { esc, money, num, dayLabel, round2, hm } from '../utils.js';
 
 /**
  * @param {object} house
@@ -23,7 +23,7 @@ export function openPaySheet(house, pending, monthText) {
       <input type="checkbox" class="check" data-id="${e.id}" checked>
       <div class="grow">
         <p class="title">${dayLabel(e.date)}</p>
-        <p class="sub">${num(e.hours)} h × ${money(e.rate, currency)}${e.note ? ` · ${esc(e.note)}` : ''}</p>
+        <p class="sub">${hm(e.hours)} × ${money(e.rate, currency)}${e.note ? ` · ${esc(e.note)}` : ''}</p>
       </div>
       <span class="amount">${money(amountOf(e), currency)}</span>
     </label>`).join('');
