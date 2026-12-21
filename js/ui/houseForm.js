@@ -10,6 +10,7 @@ import { esc, parseNum, HOUSE_COLORS } from '../utils.js';
  * @param {(id:string)=>void} [onSaved]  callback tras guardar
  */
 export function openHouseForm(house = null, onSaved) {
+  if (store.viewing()) { toast('Estás viendo datos compartidos (solo lectura)'); return; }
   const isEdit = !!house;
   const used = new Set(store.get().houses.map((h) => h.color));
   let color = house?.color || HOUSE_COLORS.find((c) => !used.has(c)) || HOUSE_COLORS[0];

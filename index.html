@@ -17,7 +17,14 @@
 </head>
 <body>
   <header class="topbar">
-    <h1 id="title">Resumen</h1>
+    <div class="topbar-row">
+      <h1 id="title">Resumen</h1>
+      <a class="topbar-meta" id="meta" href="#/ajustes" aria-label="Versión y sincronización">
+        <span class="sync-dot" id="sync-dot" hidden></span>
+        <span class="ver" id="ver"></span>
+      </a>
+    </div>
+    <div class="viewbar" id="viewbar" hidden></div>
   </header>
 
   <main id="view" class="view"></main>

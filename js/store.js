@@ -40,14 +40,22 @@ function load() {
 let state = load();
 const listeners = new Set();
 
+// Modo "ver datos de otra persona": state pasa a ser una copia de solo lectura
+// de los datos compartidos; los datos propios quedan apartados en ownState.
+let ownState = null;
+let viewing = null; // { code, name, updatedAt, status }
+
+const notify = () => listeners.forEach((fn) => fn(state));
+
 function commit() {
+  if (viewing) throw new Error('Modo solo lectura');
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch (e) {
     console.error(e);
     alert('No se pudo guardar: el almacenamiento del dispositivo está lleno.');
   }
-  listeners.forEach((fn) => fn(state));
+  notify();
 }
 
 /** Importe de un registro. La tarifa se guarda en cada registro (instantánea),
@@ -56,6 +64,36 @@ export const amountOf = (e) => round2(e.hours * e.rate);
 
 export const store = {
   get: () => state,
+  /** Datos propios, aunque se esté viendo a otra persona (para sincronizar). */
+  own: () => ownState || state,
+  viewing: () => viewing,
+
+  /** Entra o actualiza el modo lectura con datos compartidos. */
+  showShared(data, meta) {
+    if (!viewing) ownState = state;
+    state = normalize(data);
+    viewing = { ...meta };
+    notify();
+  },
+  setViewingMeta(meta) {
+    if (!viewing) return;
+    viewing = { ...viewing, ...meta };
+    notify();
+  },
+  exitShared() {
+    if (!viewing) return;
+    state = ownState;
+    ownState = null;
+    viewing = null;
+    notify();
+  },
+
+  /** Instantánea que se envía a la nube. */
+  snapshot() {
+    const s = ownState || state;
+    return { settings: { currency: s.settings.currency }, houses: s.houses, entries: s.entries };
+  },
+
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
   // ---------- Casas ----------
@@ -167,3 +205,13 @@ export const store = {
     commit();
   },
 };
+
+// En modo lectura no se permite modificar nada (la comprobación va antes de tocar los datos).
+for (const k of ['saveHouse', 'setArchived', 'deleteHouse', 'saveEntry', 'deleteEntry', 'restoreEntry',
+  'togglePaid', 'setPaid', 'setSetting', 'importJSON', 'reset']) {
+  const fn = store[k];
+  store[k] = function guarded(...args) {
+    if (viewing) throw new Error('Estás viendo datos compartidos (solo lectura)');
+    return fn.apply(this, args);
+  };
+}

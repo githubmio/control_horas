@@ -11,6 +11,7 @@ import { esc, todayISO, parseHours, parseNum, money, num, hoursLong, round2 } fr
 const QUICK_HOURS = [1, 2, 3, 4, 5, 6];
 
 export function openEntryForm(entry = null) {
+  if (store.viewing()) { toast('Estás viendo datos compartidos (solo lectura)'); return; }
   const s = store.get();
   const active = store.activeHouses();
 

@@ -88,3 +88,17 @@ export async function shareOrDownload(filename, content, mime) {
 }
 
 export const HOUSE_COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#0891b2', '#475569'];
+
+/** Marca de tiempo (ms) → "ahora mismo", "hace 5 min", "hace 2 h", "el 12/11 a las 10:20". */
+export function timeAgo(ms) {
+  if (!ms) return '';
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 45) return 'ahora mismo';
+  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
+  if (s < 6 * 3600) return `hace ${Math.round(s / 3600)} h`;
+  const d = new Date(ms);
+  const today = new Date();
+  const hhmm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (d.toDateString() === today.toDateString()) return `hoy a las ${hhmm}`;
+  return `el ${pad(d.getDate())}/${pad(d.getMonth() + 1)} a las ${hhmm}`;
+}

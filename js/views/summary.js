@@ -152,6 +152,7 @@ export function renderSummary(el) {
     if (!t2) return;
     const action = t2.dataset.action;
     if (action === 'pick') return; // lo gestiona onchange
+    if (store.viewing() && ['add', 'edit', 'toggle-paid', 'pay-house'].includes(action)) { ev.stopPropagation(); return; }
     if (action === 'prev') { shiftMonth(-1); renderSummary(el); }
     else if (action === 'next') { shiftMonth(1); renderSummary(el); }
     else if (action === 'today') { const d = new Date(); cursor.y = d.getFullYear(); cursor.m = d.getMonth(); renderSummary(el); }
@@ -169,7 +170,7 @@ export function renderSummary(el) {
   };
 
   el.onkeydown = (ev) => {
-    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.entry-row')) {
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.entry-row') && !store.viewing()) {
       ev.preventDefault();
       openEntryForm(store.entry(ev.target.dataset.id));
     }

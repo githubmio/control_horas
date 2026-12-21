@@ -60,12 +60,13 @@ export function renderHouses(el) {
   el.onclick = (ev) => {
     const t = ev.target.closest('[data-action]');
     if (!t) return;
+    if (store.viewing() && t.dataset.action !== 'toggle-archived') return;
     if (t.dataset.action === 'new') openHouseForm();
     else if (t.dataset.action === 'edit') openHouseForm(store.house(t.dataset.id));
     else if (t.dataset.action === 'toggle-archived') { showArchived = !showArchived; renderHouses(el); }
   };
   el.onkeydown = (ev) => {
-    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.house-item')) {
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.house-item') && !store.viewing()) {
       ev.preventDefault();
       openHouseForm(store.house(ev.target.dataset.id));
     }

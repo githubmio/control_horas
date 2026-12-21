@@ -5,10 +5,12 @@
 // demasiado, usa la copia guardada. Así, al subir archivos nuevos al hosting,
 // la app se actualiza sola la próxima vez que se abre: no hace falta tocar nada aquí.
 //
+// js/vendor/firebase.js no se precarga: solo se descarga (y se guarda) si se usa Compartir.
+//
 // CACHE_VERSION solo sirve para limpiar cachés antiguas si algún día cambias
 // la estructura de archivos; no es necesario subirla en cada cambio.
 
-const CACHE_VERSION = 'horas-v4';
+const CACHE_VERSION = 'horas-v5';
 const NETWORK_TIMEOUT_MS = 3000;
 
 const ASSETS = [
@@ -19,6 +21,10 @@ const ASSETS = [
   './js/app.js',
   './js/store.js',
   './js/utils.js',
+  './js/version.js',
+  './js/updater.js',
+  './js/cloud.js',
+  './js/firebase-config.js',
   './js/ui/sheet.js',
   './js/ui/toast.js',
   './js/ui/entryForm.js',
@@ -68,7 +74,10 @@ function fromNetwork(request) {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== location.origin) return;
+  // La comprobación de versión va siempre directa al servidor, sin caché.
+  if (url.searchParams.has('check')) return;
   event.respondWith(
     fromNetwork(request).catch(() =>
       caches.match(request, { ignoreSearch: true }).then((cached) =>

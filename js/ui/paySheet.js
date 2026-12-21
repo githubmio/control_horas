@@ -12,6 +12,7 @@ import { esc, money, num, dayLabel, round2 } from '../utils.js';
  * @param {string} monthText  p. ej. "diciembre 2026"
  */
 export function openPaySheet(house, pending, monthText) {
+  if (store.viewing()) { toast('Estás viendo datos compartidos (solo lectura)'); return; }
   const currency = store.get().settings.currency;
   // Orden cronológico ascendente: así se cobra como en una factura.
   const list = [...pending].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
