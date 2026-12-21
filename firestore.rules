@@ -1,34 +1,87 @@
 rules_version = '2';
 
-// Reglas para "Compartir con un código".
-// - Cualquiera que conozca un código puede LEER ese documento (no se pueden listar).
-// - Solo el dispositivo que lo creó (usuario anónimo de Firebase) puede modificarlo o borrarlo.
+// Reglas de la app Horas.
+//
+// copias/{CLAVE}                  Copia automática de los datos. Solo la puede leer o escribir
+//                                 quien conozca la clave de 20 caracteres (no se pueden listar
+//                                 ni borrar).
+// copias/{CLAVE}/historial/{DD}   Copia de cada día del mes (01–31).
+// claves/{uid}                    Qué clave usa cada dispositivo. Solo lo ve ese dispositivo.
+// compartidos/{CODIGO}            Datos para "Compartir". Cualquiera que conozca el código puede
+//                                 leerlos; solo su dueño puede modificarlos o borrarlos.
+// propietarios/{CODIGO}           Clave de la copia a la que pertenece un código de compartir.
+//                                 Nadie lo puede leer. Permite que, al recuperar la copia con la
+//                                 clave en otro móvil, ese móvil siga actualizando el mismo código.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function validData() {
-      let d = request.resource.data;
-      return d.data is string
-        && d.data.size() < 900000
-        && d.name is string
-        && d.name.size() <= 40;
+    function signedIn() { return request.auth != null; }
+    function isKey(k) { return k is string && k.matches('^[A-Z2-9]{20}$'); }
+    function isCode(c) { return c is string && c.matches('^[A-Z2-9]{10}$'); }
+    function isDay(d) { return d.matches('^(0[1-9]|[12][0-9]|3[01])$'); }
+    function dataOk(d) { return d.data is string && d.data.size() < 900000; }
+
+    // El dispositivo que pide el cambio tiene registrada la misma clave que el código.
+    function recoveredBy(code) {
+      return exists(/databases/$(database)/documents/propietarios/$(code))
+        && exists(/databases/$(database)/documents/claves/$(request.auth.uid))
+        && get(/databases/$(database)/documents/propietarios/$(code)).data.key
+           == get(/databases/$(database)/documents/claves/$(request.auth.uid)).data.key;
     }
 
+    // ---------- Copia en la nube ----------
+    match /copias/{key} {
+      allow get: if signedIn() && isKey(key);
+      allow list, delete: if false;
+      allow create, update: if signedIn() && isKey(key)
+        && dataOk(request.resource.data)
+        && request.resource.data.shareCode is string
+        && request.resource.data.shareCode.size() <= 10;
+
+      match /historial/{day} {
+        allow get: if signedIn() && isKey(key) && isDay(day);
+        allow list, delete: if false;
+        allow create, update: if signedIn() && isKey(key) && isDay(day)
+          && dataOk(request.resource.data);
+      }
+    }
+
+    match /claves/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, delete: if false;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && isKey(request.resource.data.key)
+        && request.resource.data.keys().hasOnly(['key']);
+    }
+
+    // ---------- Compartir ----------
     match /compartidos/{code} {
-      allow get: if code.matches('^[A-Z2-9]{10}$');
+      allow get: if isCode(code);
       allow list: if false;
 
-      allow create: if request.auth != null
+      allow create: if signedIn()
         && request.resource.data.owner == request.auth.uid
-        && validData();
+        && dataOk(request.resource.data)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 40;
 
-      allow update: if request.auth != null
-        && resource.data.owner == request.auth.uid
+      allow update: if signedIn()
+        && (resource.data.owner == request.auth.uid || recoveredBy(code))
         && request.resource.data.owner == request.auth.uid
-        && validData();
+        && dataOk(request.resource.data)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 40;
 
-      allow delete: if request.auth != null
+      allow delete: if signedIn()
         && resource.data.owner == request.auth.uid;
+    }
+
+    match /propietarios/{code} {
+      allow read, delete: if false;
+      allow create, update: if signedIn() && isCode(code)
+        && get(/databases/$(database)/documents/compartidos/$(code)).data.owner == request.auth.uid
+        && isKey(request.resource.data.key)
+        && request.resource.data.keys().hasOnly(['key']);
     }
 
     // Todo lo demás, cerrado.

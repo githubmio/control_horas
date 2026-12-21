@@ -3,6 +3,7 @@
 import { store, amountOf } from '../store.js';
 import { openEntryForm } from '../ui/entryForm.js';
 import { openPaySheet } from '../ui/paySheet.js';
+import { isConfigured, getBackup } from '../cloud.js';
 import { esc, money, hoursFmt, num, monthLabel, dayLabel, round2, pad, shareOrDownload, todayISO } from '../utils.js';
 
 const now = new Date();
@@ -173,6 +174,35 @@ function groupByDay(entries) {
   return [...map.entries()]; // ya viene ordenado desc por fecha
 }
 
+const ARROW = '<span class="chev">›</span>';
+
+/** Avisos de la copia en la nube: guardar la clave, o recuperar si la app está vacía. */
+function notices() {
+  if (store.viewing()) return '';
+  const s = store.get();
+  const empty = !s.houses.length && !s.entries.length;
+  if (empty) {
+    return `
+      <a class="card notice" href="#/ajustes">
+        <div class="grow">
+          <p class="title">¿Tenías datos guardados?</p>
+          <p class="sub">${isConfigured() ? 'Recupéralos con tu clave de recuperación o con una copia (.json o CSV) en Ajustes.' : 'Recupéralos con una copia (.json o CSV) en Ajustes → Restaurar copia.'}</p>
+        </div>${ARROW}
+      </a>`;
+  }
+  const b = getBackup();
+  if (isConfigured() && b?.key && !b.saved) {
+    return `
+      <a class="card notice warn" href="#/ajustes">
+        <div class="grow">
+          <p class="title">Guarda tu clave de recuperación</p>
+          <p class="sub">Con ella recuperas tus datos si borras el navegador o cambias de móvil.</p>
+        </div>${ARROW}
+      </a>`;
+  }
+  return '';
+}
+
 export function renderSummary(el) {
   const currency = store.get().settings.currency;
   const entries = store.entriesForMonth(cursor.y, cursor.m);
@@ -182,6 +212,7 @@ export function renderSummary(el) {
   const paidPct = t.total > 0 ? Math.round((t.paid / t.total) * 100) : 0;
 
   el.innerHTML = `
+    ${notices()}
     <div class="month-nav">
       <button class="icon-btn" data-action="prev" aria-label="Mes anterior">
         <svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>

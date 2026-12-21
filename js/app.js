@@ -12,7 +12,7 @@ import { esc } from './utils.js';
 import { APP_VERSION, startUpdateChecks, versionLabel } from './updater.js';
 import {
   initCloud, onStatus, syncState, syncText, stopViewing, startViewing, viewingText,
-  parseCode, formatCode, isConfigured,
+  parseCode, formatCode, isConfigured, getBackup,
 } from './cloud.js';
 
 const routes = {
@@ -82,6 +82,25 @@ viewbar.addEventListener('click', (e) => {
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 store.subscribe(render);
 onStatus(updateChrome);
+// Re-pinta la vista si cambia el estado de la copia en la nube (clave creada / guardada),
+// salvo que se esté escribiendo en un campo de Ajustes.
+let backupSig = '';
+onStatus(() => {
+  const b = getBackup();
+  const sig = `${b?.key || ''}|${b?.saved ? 1 : 0}`;
+  if (sig === backupSig) return;
+  const first = !backupSig;
+  backupSig = sig;
+  if (!first) renderWhenIdle();
+});
+let idleWait = null;
+function renderWhenIdle() {
+  clearTimeout(idleWait);
+  const busy = document.getElementById('sheet-root').children.length
+    || (currentRoute() === 'ajustes' && document.activeElement?.matches?.('input[type="text"], textarea'));
+  if (busy) { idleWait = setTimeout(renderWhenIdle, 500); return; }
+  render();
+}
 window.addEventListener('horas:chrome', updateChrome);
 setInterval(updateChrome, 30 * 1000); // refresca "hace X min"
 

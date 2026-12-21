@@ -120,3 +120,42 @@ export function timeAgo(ms) {
   if (d.toDateString() === today.toDateString()) return `hoy a las ${hhmm}`;
   return `el ${pad(d.getDate())}/${pad(d.getMonth() + 1)} a las ${hhmm}`;
 }
+
+/** Lee un CSV exportado por la app (Resumen → Exportar CSV): ';', coma decimal, comillas opcionales.
+ *  Devuelve [{ house, date, hours, rate, paid, note }] o lanza un error. */
+export function parseExportCSV(text) {
+  const rows = [];
+  let row = [], field = '', q = false;
+  const s = String(text).replace(/^\uFEFF/, '');
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      if (c === '"') { if (s[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ';') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else field += c;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+
+  const start = rows.findIndex((r) => r[0]?.trim() === 'Fecha' && r[1]?.trim() === 'Casa');
+  if (start < 0) throw new Error('El archivo no es un CSV exportado por la app');
+  const num = (x) => {
+    const t = String(x ?? '').trim();
+    return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
+  };
+  const out = [];
+  for (const r of rows.slice(start + 1)) {
+    if (!r[0]?.trim()) break; // fin de la tabla de jornadas
+    const [date, house, , hours, rate, , estado, note] = r.map((x) => (x ?? '').trim());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !house || !(num(hours) > 0) || !(num(rate) >= 0)) {
+      throw new Error(`Fila no válida en el CSV: ${r.join(';')}`);
+    }
+    out.push({ date, house, hours: num(hours), rate: num(rate), paid: /^cobrado$/i.test(estado || ''), note: note || '' });
+  }
+  if (!out.length) throw new Error('El CSV no tiene jornadas');
+  return out;
+}

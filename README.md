@@ -31,6 +31,16 @@ Los móviles se actualizan solos:
 - Los datos guardados no se tocan al actualizar.
 - `CACHE_VERSION` en `sw.js` solo hace falta cambiarlo si añades o renombras archivos (y añádelos también a `ASSETS`).
 
+## Copia en la nube (automática)
+Si Firebase está configurado (ver abajo), la app guarda sola una copia de todos los datos en la nube con cada cambio.
+- En cuanto hay datos, se crea una **clave de recuperación** de 20 caracteres (Ajustes → Copia en la nube). **Guárdala fuera del móvil** (botón *Guardar clave*: la manda por WhatsApp, correo…). Mientras no confirmes que la has guardado, Resumen muestra un aviso.
+- Si borras los datos del navegador o cambias de móvil: Ajustes → Copia en la nube → escribe la clave → **Recuperar**. Vuelven las casas, las jornadas y también tu código de compartir (quien te veía no tiene que hacer nada).
+- **Copias de días anteriores:** se guarda además una copia por cada día del mes (se conserva un mes). Sirve para deshacer un error, por ejemplo si borraste algo sin querer.
+- Sin conexión no pasa nada: los cambios quedan pendientes (punto naranja) y se guardan al volver.
+- Seguridad extra: Ajustes → *Descargar copia de seguridad* (.json). *Restaurar copia* acepta ese .json (sustituye los datos) o el CSV de un mes exportado desde Resumen (añade sus jornadas sin duplicar).
+
+**Al actualizar a la versión 1.4.0 hay que publicar las reglas nuevas:** consola de Firebase → Firestore Database → Reglas → pega el contenido de `firestore.rules` → Publicar. Sin eso la copia en la nube da error de permisos.
+
 ## Compartir con un código (Firebase, gratis)
 Cada cambio se envía a la nube automáticamente. Quien tenga el código (o el enlace) ve tus casas y jornadas en tiempo real, en modo solo lectura, y puede volver a sus propios datos cuando quiera.
 
@@ -54,9 +64,10 @@ Cada cambio se envía a la nube automáticamente. Quien tenga el código (o el e
 - *Cambiar código* invalida el anterior. *Dejar de compartir* borra la copia de la nube.
 
 ### Seguridad y límites
-- Los valores de `firebase-config.js` no son secretos; lo que protege los datos son las reglas: un código solo se puede leer si se conoce (no se pueden listar) y solo el móvil que lo creó puede modificarlo o borrarlo.
+- Los valores de `firebase-config.js` no son secretos; lo que protege los datos son las reglas: un código solo se puede leer si se conoce (no se pueden listar) y solo el móvil que lo creó (o quien tenga la clave de recuperación) puede modificarlo o borrarlo.
+- La clave de recuperación da acceso completo a tu copia: no la compartas. El código de compartir solo permite ver.
 - El código tiene 10 caracteres (~800 billones de combinaciones). Cualquiera que lo tenga puede ver los datos: dáselo solo a quien quieras.
-- Si borras los datos del navegador en el móvil que comparte, ese móvil pierde el permiso sobre su código: restaura la copia de seguridad y crea un código nuevo.
+- Si borras los datos del navegador en el móvil que comparte, recupera la copia con tu clave de recuperación: el móvil vuelve a ser dueño del código. (Solo funciona con códigos creados o usados con la versión 1.4.0 o posterior.)
 - El plan gratuito (Spark) de Firebase da 50.000 lecturas y 20.000 escrituras al día y 1 GB: de sobra para este uso.
 - `js/vendor/firebase.js` es el SDK oficial de Firebase 13.5.1 (app + auth + firestore) empaquetado en un solo archivo; solo se descarga si se usa Compartir.
 

@@ -1,7 +1,7 @@
 // Capa de datos: todo vive en localStorage del dispositivo.
 // Un único objeto JSON versionado facilita copias de seguridad y migraciones.
 
-import { uid, round2, roundMinute } from './utils.js';
+import { uid, round2, roundMinute, HOUSE_COLORS } from './utils.js';
 
 const KEY = 'horas.data.v1';
 const SCHEMA_VERSION = 1;
@@ -200,6 +200,32 @@ export const store = {
     return { houses: state.houses.length, entries: state.entries.length };
   },
 
+  /** Añade jornadas de un CSV exportado por la app (sin borrar nada ni duplicar).
+   *  rows: [{ house, date, hours, rate, paid, note }] */
+  importRows(rows) {
+    let added = 0, skipped = 0, newHouses = 0;
+    const byName = (n) => state.houses.find((h) => h.name.trim().toLowerCase() === n.trim().toLowerCase());
+    for (const r of rows) {
+      let h = byName(r.house);
+      if (!h) {
+        const used = new Set(state.houses.map((x) => x.color));
+        h = { id: uid(), name: r.house.trim(), rate: round2(r.rate), archived: false, createdAt: Date.now(),
+          color: HOUSE_COLORS.find((c) => !used.has(c)) || HOUSE_COLORS[state.houses.length % HOUSE_COLORS.length] };
+        state.houses.push(h);
+        newHouses++;
+      }
+      const hours = roundMinute(r.hours), rate = round2(r.rate), note = String(r.note || '').trim();
+      const dup = state.entries.some((e) => e.houseId === h.id && e.date === r.date
+        && Math.abs(e.hours - hours) < 1e-6 && e.rate === rate && (e.note || '') === note);
+      if (dup) { skipped++; continue; }
+      state.entries.push({ id: uid(), houseId: h.id, date: r.date, hours, rate, note, paid: !!r.paid,
+        createdAt: Date.now() + added, updatedAt: Date.now() });
+      added++;
+    }
+    commit();
+    return { added, skipped, newHouses };
+  },
+
   reset() {
     state = clone(DEFAULT_STATE);
     commit();
@@ -208,7 +234,7 @@ export const store = {
 
 // En modo lectura no se permite modificar nada (la comprobación va antes de tocar los datos).
 for (const k of ['saveHouse', 'setArchived', 'deleteHouse', 'saveEntry', 'deleteEntry', 'restoreEntry',
-  'togglePaid', 'setPaid', 'setSetting', 'importJSON', 'reset']) {
+  'togglePaid', 'setPaid', 'setSetting', 'importJSON', 'importRows', 'reset']) {
   const fn = store[k];
   store[k] = function guarded(...args) {
     if (viewing) throw new Error('Estás viendo datos compartidos (solo lectura)');

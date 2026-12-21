@@ -447,6 +447,20 @@ select {
 .btn.loading { opacity: .6; pointer-events: none; }
 .setting-row .field { gap: 6px; }
 
+/* ---------- Copia en la nube ---------- */
+.key-code { font-size: 19px; letter-spacing: .04em; word-break: break-all; line-height: 1.35; user-select: all; }
+.warn-box {
+  background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 12px 14px;
+  font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 10px; margin-top: 6px;
+}
+.warn-box strong { font-weight: 700; }
+.warn-box .btn { align-self: flex-start; }
+a.notice { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; padding: 14px 16px; }
+a.notice .grow p { margin: 0; }
+a.notice.warn { background: var(--warn-bg); }
+a.notice.warn .title { color: var(--warn); }
+.history-row .title { text-transform: none; }
+
 /* ---------- Selector Calendario / Lista ---------- */
 .section-head:has(.seg) { align-items: center; }
 .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
@@ -494,3 +508,4 @@ select {
 .add-day { margin-top: 2px; }
 body.readonly .add-day { display: none; }
 @media (max-width: 360px) { .cal-amt { font-size: 11.5px; } .cal-hrs { display: none; } }
+a.notice .sub, a.notice .title { white-space: normal; overflow: visible; text-overflow: clip; }

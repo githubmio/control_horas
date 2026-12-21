@@ -2,13 +2,14 @@
 // copia de seguridad, versión y borrado.
 
 import { store } from '../store.js';
-import { confirmSheet } from '../ui/sheet.js';
+import { confirmSheet, openSheet } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
-import { todayISO, shareOrDownload, esc } from '../utils.js';
+import { todayISO, shareOrDownload, esc, timeAgo, parseExportCSV } from '../utils.js';
 import { APP_VERSION, formatBuild, checkForUpdate } from '../updater.js';
 import {
   isConfigured, getShare, startSharing, stopSharing, changeCode, setShareName, syncNow,
   formatCode, shareLink, startViewing, stopViewing, viewingText,
+  getBackup, ensureBackup, markKeySaved, formatKey, peekBackup, restoreBackup, listHistory,
 } from '../cloud.js';
 
 const CURRENCIES = [
@@ -29,6 +30,74 @@ function versionBlock() {
           <p class="sub">Publicada el ${esc(formatBuild())}</p>
         </div>
         <button class="btn btn-ghost btn-sm" data-action="check-update">Comprobar</button>
+      </div>
+    </section>`;
+}
+
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+const countText = (h, e) => `${plural(h, 'casa', 'casas')} y ${plural(e, 'jornada', 'jornadas')}`;
+
+function recoverForm() {
+  return `
+    <form class="code-form" data-form="recover">
+      <input type="text" id="recover-key" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" autocapitalize="characters"
+        spellcheck="false" maxlength="40" aria-label="Clave de recuperación">
+      <button class="btn btn-secondary" type="submit">Recuperar</button>
+    </form>`;
+}
+
+function cloudBlock() {
+  if (!isConfigured()) return '';
+  const b = getBackup();
+
+  if (!b?.key) {
+    return `
+      <div class="section-head"><h2>Copia en la nube</h2></div>
+      <section class="card form-card form">
+        <div>
+          <p class="title">Guardado automático en la nube</p>
+          <p data-sync-status class="sub"></p>
+        </div>
+        ${store.get().houses.length || store.get().entries.length ? '' : '<p class="hint">Si tenías datos, recupéralos primero con tu clave (abajo) o con Restaurar copia.</p>'}
+        <button class="btn btn-ghost block" data-action="cloud-activate">Activar ahora con una clave nueva</button>
+        <div>
+          <p class="title">¿Ya tenías una clave de recuperación?</p>
+          <p class="sub" style="margin:4px 0 10px">Escríbela para recuperar tus datos.</p>
+          ${recoverForm()}
+        </div>
+      </section>`;
+  }
+
+  return `
+    <div class="section-head"><h2>Copia en la nube</h2></div>
+    <section class="card share-card" id="cloud-card">
+      <p class="eyebrow">Tu clave de recuperación</p>
+      <p class="share-code key-code" aria-label="Clave ${esc(formatKey(b.key))}">${esc(formatKey(b.key))}</p>
+      <p data-sync-status class="sub"></p>
+      ${b.saved ? '' : `
+        <div class="warn-box">
+          <span><strong>Guarda esta clave fuera del móvil</strong> (en un WhatsApp a ti misma, en el correo o en una foto).
+          Si borras los datos del navegador o cambias de móvil, con ella recuperas todo.</span>
+          <button class="btn btn-sm btn-ghost" data-action="key-saved">Ya la he guardado</button>
+        </div>`}
+      <div class="actions">
+        <button class="btn btn-primary grow" data-action="key-send">Guardar clave</button>
+        <button class="btn btn-ghost grow" data-action="key-copy">Copiar</button>
+      </div>
+    </section>
+    <section class="card list">
+      <button class="setting-row" data-action="history">
+        <div class="grow"><p class="title">Copias de días anteriores</p><p class="sub">Vuelve a cómo estaban tus datos cualquier día del último mes</p></div>
+        <span class="chev">›</span>
+      </button>
+      <button class="setting-row" data-action="cloud-sync">
+        <div class="grow"><p class="title">Guardar ahora</p><p class="sub">Normalmente no hace falta: se guarda solo con cada cambio</p></div>
+        <span class="chev">›</span>
+      </button>
+      <div class="setting-row" style="display:block">
+        <p class="title">Recuperar con otra clave</p>
+        <p class="sub" style="margin:4px 0 10px">Sustituye los datos de este móvil por los de esa clave.</p>
+        ${recoverForm()}
       </div>
     </section>`;
 }
@@ -89,7 +158,7 @@ function shareBlock() {
         <span class="chev">›</span>
       </button>
       <button class="setting-row" data-action="share-stop">
-        <div class="grow"><p class="title danger-text">Dejar de compartir</p><p class="sub">Borra la copia de la nube</p></div>
+        <div class="grow"><p class="title danger-text">Dejar de compartir</p><p class="sub">El código deja de funcionar (tu copia en la nube se mantiene)</p></div>
       </button>
     </section>`;
 }
@@ -144,6 +213,7 @@ export function renderSettings(el) {
       </div>
     </section>
 
+    ${cloudBlock()}
     ${shareBlock()}
     ${viewOtherBlock()}
 
@@ -157,18 +227,18 @@ export function renderSettings(el) {
       </div>
       <button class="setting-row" data-action="backup">
         <div class="grow">
-          <p class="title">Exportar copia de seguridad</p>
-          <p class="sub">Archivo .json con todas tus casas y jornadas</p>
+          <p class="title">Descargar copia de seguridad</p>
+          <p class="sub">Archivo .json con todas tus casas y jornadas, para guardarlo donde quieras</p>
         </div>
         <span class="chev">›</span>
       </button>
       <label class="setting-row">
         <div class="grow">
           <p class="title">Restaurar copia</p>
-          <p class="sub">Sustituye los datos actuales por los del archivo</p>
+          <p class="sub">Copia .json (sustituye los datos) o CSV de un mes (añade sus jornadas)</p>
         </div>
         <span class="chev">›</span>
-        <input type="file" accept="application/json,.json" data-action="restore" hidden>
+        <input type="file" accept="application/json,.json,text/csv,.csv,text/plain" data-action="restore" hidden>
       </label>
       <button class="setting-row" data-action="reset">
         <div class="grow">
@@ -184,11 +254,12 @@ export function renderSettings(el) {
       <button class="btn btn-secondary block" data-action="install">Instalar en la pantalla de inicio</button>` : ''}
 
     <p class="footnote">
-      ${getShare()?.code
-        ? 'Tus datos se guardan en este dispositivo y, mientras compartes, también una copia en la nube que solo puede ver quien tenga tu código.'
-        : 'Tus datos no salen del dispositivo.'}
-      Haz una copia de seguridad de vez en cuando:
-      si borras los datos del navegador o cambias de móvil, la copia es la forma de recuperarlos.
+      ${isConfigured()
+        ? `Tus datos se guardan en este dispositivo y, con cada cambio, en tu copia en la nube, que solo se puede abrir con tu clave de recuperación.
+           ${getShare()?.code ? 'Quien tenga tu código para compartir puede ver tus datos, sin poder cambiarlos.' : ''}
+           Guarda la clave fuera del móvil y descarga de vez en cuando una copia .json como seguridad extra.`
+        : `Tus datos no salen del dispositivo. Haz una copia de seguridad de vez en cuando:
+           si borras los datos del navegador o cambias de móvil, la copia es la forma de recuperarlos.`}
     </p>
   `;
 
@@ -222,16 +293,70 @@ export function renderSettings(el) {
     };
   }
 
+  el.querySelectorAll('[data-form="recover"]').forEach((form) => {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('button');
+      await busy(btn, async () => {
+        const p = await peekBackup(form.querySelector('input').value);
+        const cur = store.get();
+        const ok = await confirmSheet({
+          title: 'Recuperar datos',
+          message: `Copia encontrada${p.updatedAt ? ` (guardada ${timeAgo(p.updatedAt)})` : ''}: ${countText(p.houses, p.entries)}.`
+            + (cur.houses.length || cur.entries.length
+              ? ` Sustituirá los datos de este móvil (${countText(cur.houses.length, cur.entries.length)}).` : ''),
+          confirmText: 'Recuperar',
+        });
+        if (!ok) return;
+        const r = await restoreBackup(p);
+        toast(`Datos recuperados: ${countText(r.houses, r.entries)}`);
+        if (r.share === 'lost') {
+          setTimeout(() => toast('El código para compartir anterior no se pudo recuperar: crea uno nuevo en Compartir'), 3500);
+        }
+      });
+      renderSettings(el);
+    };
+  });
+
   el.onclick = async (ev) => {
     const t = ev.target.closest('[data-action]');
     if (!t) return;
     const a = t.dataset.action;
-    if (a === 'backup') {
+    if (a === 'cloud-activate') {
+      await busy(t, async () => { await ensureBackup(true); });
+      if (!getBackup()?.key) toast(navigator.onLine ? 'No se pudo activar. Inténtalo de nuevo.' : 'Necesitas conexión');
+      renderSettings(el);
+    } else if (a === 'key-saved') {
+      markKeySaved(true);
+      toast('Perfecto. Tus datos están a salvo');
+      renderSettings(el);
+    } else if (a === 'key-send') {
+      const text = `Clave de recuperación de la app Horas:\n${formatKey(getBackup().key)}\n\nAjustes → Copia en la nube → Recuperar.`;
+      try {
+        if (navigator.share) await navigator.share({ title: 'Clave de recuperación de Horas', text });
+        else { await copy(text); toast('Clave copiada. Pégala en un sitio seguro'); }
+        markKeySaved(true);
+        renderSettings(el);
+      } catch (e) {
+        if (e?.name !== 'AbortError') { await copy(text); toast('Clave copiada. Pégala en un sitio seguro'); }
+      }
+    } else if (a === 'key-copy') {
+      await copy(formatKey(getBackup().key));
+      toast('Clave copiada');
+    } else if (a === 'cloud-sync') {
+      await syncNow();
+      const b = getBackup();
+      toast(b?.error || (b?.dirty ? 'No se pudo guardar ahora; se reintentará' : 'Guardado en la nube'));
+    } else if (a === 'history') {
+      openHistory();
+    } else if (a === 'backup') {
       await shareOrDownload(`horas-copia-${todayISO()}.json`, store.exportJSON(), 'application/json');
     } else if (a === 'reset') {
       const ok = await confirmSheet({
         title: 'Borrar todo',
-        message: 'Se eliminarán todas las casas y jornadas de este dispositivo. ¿Quieres continuar?',
+        message: isConfigured()
+          ? 'Se eliminarán todas las casas y jornadas de este dispositivo y de tu copia en la nube (las copias de días anteriores se conservan). ¿Quieres continuar?'
+          : 'Se eliminarán todas las casas y jornadas de este dispositivo. ¿Quieres continuar?',
         confirmText: 'Borrar todo', danger: true,
       });
       if (ok) { store.reset(); toast('Datos borrados'); }
@@ -291,19 +416,69 @@ export function renderSettings(el) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const ok = await confirmSheet({
-      title: 'Restaurar copia',
-      message: `Los datos actuales se sustituirán por los de "${file.name}".`,
-      confirmText: 'Restaurar', danger: true,
-    });
-    if (!ok) return;
     try {
-      const r = store.importJSON(await file.text());
-      toast(`Copia restaurada: ${r.houses} casas, ${r.entries} jornadas`);
+      const text = await file.text();
+      if (/^\uFEFF?\s*\{/.test(text)) {
+        const ok = await confirmSheet({
+          title: 'Restaurar copia',
+          message: `Los datos actuales se sustituirán por los de "${file.name}".`,
+          confirmText: 'Restaurar', danger: true,
+        });
+        if (!ok) return;
+        const r = store.importJSON(text);
+        toast(`Copia restaurada: ${countText(r.houses, r.entries)}`);
+      } else {
+        const rows = parseExportCSV(text);
+        const ok = await confirmSheet({
+          title: 'Importar CSV',
+          message: `Se añadirán ${plural(rows.length, 'jornada', 'jornadas')} de "${file.name}". No se borra nada y las jornadas que ya tengas no se duplican. Las casas que no existan se crean con la tarifa del archivo.`,
+          confirmText: 'Importar',
+        });
+        if (!ok) return;
+        const r = store.importRows(rows);
+        toast(`Importadas ${plural(r.added, 'jornada', 'jornadas')}${r.skipped ? ` (${r.skipped} ya estaban)` : ''}`);
+      }
     } catch (err) {
       toast(err.message || 'No se pudo leer el archivo');
     }
   };
+}
+
+function openHistory() {
+  openSheet({
+    title: 'Copias de días anteriores',
+    content: '<p class="sheet-text" data-hist>Cargando copias…</p>',
+    async onMount(body, close) {
+      const box = body.querySelector('[data-hist]');
+      let list;
+      try { list = await listHistory(); } catch (e) { box.textContent = e.message; return; }
+      if (!list.length) { box.textContent = 'Aún no hay copias diarias. Se guarda una cada día que hagas cambios.'; return; }
+      box.outerHTML = `
+        <p class="sheet-text">Elige una para volver a cómo estaban tus datos ese día. Se sustituyen los datos actuales.</p>
+        <section class="card list">${list.map((h, i) => `
+          <button class="setting-row history-row" data-i="${i}">
+            <div class="grow"><p class="title">Guardada ${esc(timeAgo(h.updatedAt))}</p>
+              <p class="sub">${esc(countText(h.houses, h.entries))}</p></div>
+            <span class="chev">›</span>
+          </button>`).join('')}</section>`;
+      body.onclick = async (ev) => {
+        const row = ev.target.closest('[data-i]');
+        if (!row) return;
+        const h = list[Number(row.dataset.i)];
+        const ok = await confirmSheet({
+          title: 'Volver a esta copia',
+          message: `Tus datos actuales se sustituirán por la copia guardada ${timeAgo(h.updatedAt)} (${countText(h.houses, h.entries)}).`,
+          confirmText: 'Restaurar', danger: true,
+        });
+        if (!ok) return;
+        try {
+          store.importJSON(JSON.stringify(h.data));
+          toast('Copia restaurada');
+          close();
+        } catch (e) { toast(e.message); }
+      };
+    },
+  });
 }
 
 async function busy(btn, fn) {
